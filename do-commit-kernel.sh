@@ -1,9 +1,6 @@
-#!/bin/sh
+#!/bin/bash
+cd "$(dirname "$0")" || exit 1
 
-. do-config.sh
+. ./do-config.sh
 
-do-clean.sh
-
-cd ${KERNELSRC_DIR}
-svn commit .
-cd -
+git -C "${KERNELSRC_DIR}" commit -a

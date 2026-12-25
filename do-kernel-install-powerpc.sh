@@ -1,1 +1,0 @@
-do-kernel-install.sh

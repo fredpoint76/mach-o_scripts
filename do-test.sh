@@ -1,27 +1,41 @@
 #!/bin/bash
+cd "$(dirname "$0")" || exit 1
 
-. do-config.sh
+. ./do-config.sh
 #set -x
+
+# Darwin programs of mach-o_testing which can run on this architecture
+case "$ARCH" in
+	"i386")
+		TESTS="hello-static-Darwin-i386 func-Darwin-i386 args-Darwin-i386"
+		;;
+	"amd64"|"x86_64")
+		TESTS="hello-static-Darwin-i386 func-Darwin-i386 args-Darwin-i386
+			hello-static-64-Darwin-i386"
+		;;
+	*)
+		exit_nok "No Darwin test program for $ARCH yet"
+		;;
+esac
+LOG=/tmp/log-test.${ARCH}.txt
 
 start_vm
 
-ssh -t ${TEST_HOST_IP} sh -c \
+# The text segment of Darwin/i386 programs is at 0x1000, which only root can
+# map unless mmap_min_addr is lowered
+ssh -t "${TEST_HOST_IP}" "
+	sudo modprobe -r binfmt_mach-o
+	sudo modprobe binfmt_mach-o debug=1
+	sudo sysctl vm.mmap_min_addr=4096
+	cd ${TEST_DIR} || exit 1
+	rm -f ${LOG}
+	for i in $(echo ${TESTS}); do
+		./\$i >> ${LOG} 2>&1
+		echo \"\$i: exit status \$?\" | tee -a ${LOG}
+	done
+	sudo dmesg >> ${LOG}
 	"
-	sudo modprobe -r binfmt_mach-o;
-	sudo rmmod binfmt_mach-o;
-	sudo insmod /lib/modules/${KERNEL_VERSION}-${VERSION}/extra/${MODULE}
-	sudo modprobe binfmt_mach-o;
-	cd ${TEST_DIR};
-	echo cd ${TEST_DIR};
-	sudo sh -c \"echo 4096 > /proc/sys/vm/mmap_min_addr\";
-	sudo \"cat /proc/sys/vm/mmap_min_addr\";
-	./hello-static-Darwin-${ARCH} > /tmp/log-test.${ARCH}.txt;
-	./hello-dynamic-Darwin-${ARCH} > /tmp/log-test.${ARCH}.txt;
-	./hello-dynamic-sysenter-64-Darwin-${ARCH} > /tmp/log-test.${ARCH}.txt;
-	dmesg >> /tmp/log-test.${ARCH}.txt
-	"
 
+scp "${TEST_HOST_IP}:${LOG}" .
 
-scp ${TEST_HOST_IP}:/tmp/log-test.${ARCH}.txt .
-
-exit_ok $0
+exit_ok "$0"

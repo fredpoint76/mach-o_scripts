@@ -1,31 +1,23 @@
 #!/bin/bash
-export PATH=/usr/sbin:/usr/bin:/sbin:/bin:/usr/games:/home/fred/Documents/mach-o/scripts
+cd "$(dirname "$0")" || exit 1
 
-. do-config.sh
-
-
-cd ${KERNELSRC_DIR}
-cp ${KERNEL_CONFIG} .config
-exit_on_fail "Error. Can not find config. Exiting..."
-
-# First clean
-echo \
-make-kpkg ${CROSS_OPTIONS} clean
-
-# Now compiling a brand new kernel
-#echo \
-make-kpkg ${CROSS_OPTIONS} --rootcmd fakeroot --initrd \
-		--append-to-version=-${VERSION} kernel-image kernel-headers
+. ./do-config.sh
 
 
+prep_config
+exit_on_fail "Error in configuration. Exiting..."
+
+# Now compiling a brand new kernel, as Debian packages. They are written in
+# the parent of the build directory.
+kmake bindeb-pkg
 exit_on_fail "Error in compiling. Exiting..."
 
-cd -
-
 # Save the debian packages
-mv ${HEADER_DEB} ${IMAGE_DEB} ${KERNEL_ARCHIVES_DIR}
+mkdir -p "${KERNEL_ARCHIVES_DIR}" "$(dirname "${KERNEL_SYMVER}")"
+mv "${KERNEL_BUILD_DIR}/../${HEADER_DEB}" "${KERNEL_BUILD_DIR}/../${IMAGE_DEB}" \
+	"${KERNEL_ARCHIVES_DIR}"
+exit_on_fail "Packages not found. Exiting..."
 # Save the Module.symvers (Helpfull for module compilation)
-cp ${KERNELSRC_DIR}/Module.symvers ${KERNEL_SYMVER}
+cp "${KERNEL_BUILD_DIR}/Module.symvers" "${KERNEL_SYMVER}"
 
-exit_ok $0
-
+exit_ok "$0"

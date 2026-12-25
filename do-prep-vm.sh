@@ -1,6 +1,7 @@
 #!/bin/bash
+cd "$(dirname "$0")" || exit 1
 
-. do-config.sh
+. ./do-config.sh
 
 start_vm
 
