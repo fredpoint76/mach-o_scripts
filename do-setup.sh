@@ -15,7 +15,7 @@ if dpkg-query -W -f '${Status}' gcc-multilib 2> /dev/null | grep -q '^install ok
 	echo "Warning: gcc-multilib is installed, so the compiler for arm64 is not."
 	echo "To compile for arm64: sudo apt-get remove gcc-multilib, then $0"
 else
-	PACKAGES="${PACKAGES} gcc-aarch64-linux-gnu"
+	PACKAGES="${PACKAGES} gcc-aarch64-linux-gnu libc6-dev-arm64-cross"
 fi
 SUDO=
 [ "$(id -u)" = 0 ] || SUDO=sudo
