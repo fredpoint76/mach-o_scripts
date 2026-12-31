@@ -26,6 +26,12 @@ fi
 [ "$(printf '%s\n' "${current}" "${target}" | sort -V | tail -n 1)" = "${target}" ] ||
 	exit_nok "${target} is older than ${current}."
 
+# git wants a name for the commits
+if ! git var GIT_COMMITTER_IDENT > /dev/null 2>&1; then
+	export GIT_AUTHOR_NAME=mach-o_scripts GIT_AUTHOR_EMAIL=mach-o_scripts@localhost
+	export GIT_COMMITTER_NAME=mach-o_scripts GIT_COMMITTER_EMAIL=mach-o_scripts@localhost
+fi
+
 [ -z "$(git status --porcelain --untracked-files=no)" ] ||
 	exit_nok "There are changes that are not committed in ${KERNELSRC_DIR}."
 last=$(git log -1 --format=%H --grep='^Import Linux ')
