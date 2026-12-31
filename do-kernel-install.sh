@@ -3,34 +3,42 @@ cd "$(dirname "$0")" || exit 1
 
 . ./do-config.sh
 
-#set -x
+need "${KERNEL_ARCHIVES_DIR}/${IMAGE_DEB}" "Run ./do-kernel-compile-${ARCH}.sh first."
 
 start_vm
 
-echo "Do some cleanup..."
-echo "Remove all previously upload deb files..."
-ssh -t ${TEST_HOST_IP} sudo "rm -f ${KERNEL_ARCHIVES_DIR}/*.deb"
-
-echo "Remove the module installed by do-module-install.sh..."
-ssh -t ${TEST_HOST_IP} sudo "rm -f /lib/modules/${KERNEL_VERSION}-${VERSION}/updates/${MODULE}"
-
 echo "Upload the new kernel..."
-ssh -t ${TEST_HOST_IP} mkdir -p ${KERNEL_ARCHIVES_DIR}
-scp ${KERNEL_ARCHIVES_DIR}/${HEADER_DEB} \
-	${KERNEL_ARCHIVES_DIR}/${IMAGE_DEB}  \
-	${TEST_HOST_IP}:${KERNEL_ARCHIVES_DIR}
+vm_put "${DEBS[@]/#/${KERNEL_ARCHIVES_DIR}/}" /tmp/
+exit_on_fail "Can not upload the kernel. Exiting..."
 
 echo "Install the new kernel..."
-ssh -t ${TEST_HOST_IP} sudo "dpkg -i ${KERNEL_ARCHIVES_DIR}/${HEADER_DEB}"
-ssh -t ${TEST_HOST_IP} sudo "dpkg -i ${KERNEL_ARCHIVES_DIR}/${IMAGE_DEB}"
+# The modules of do-module-install.sh were for the previous kernel. The package
+# makes the initrd and updates GRUB.
+vm_ssh "sudo rm -rf /lib/modules/${KERNEL_RELEASE}/updates &&
+	sudo dpkg -i ${DEBS[*]/#//tmp/} &&
+	rm -f ${DEBS[*]/#//tmp/}"
+exit_on_fail "Can not install the kernel. Exiting..."
 
-echo "Remove the deb files..."
-ssh -t ${TEST_HOST_IP} sudo "rm -f ${KERNEL_ARCHIVES_DIR}/${HEADER_DEB} ${KERNEL_ARCHIVES_DIR}/${IMAGE_DEB}"
-
-
-# The package has made the initrd and updated GRUB: choose the new kernel
-ssh -t ${TEST_HOST_IP} "sudo grub-set-default \"Advanced options for Debian GNU/Linux>Debian GNU/Linux, with Linux ${KERNEL_VERSION}-${VERSION}\""
-
+# Try the new kernel once. The VM keeps it only if it answers: when it does not,
+# the next start is with the kernel of Debian.
+menu="Advanced options for Debian GNU/Linux>Debian GNU/Linux, with Linux"
+entry="${menu} ${KERNEL_RELEASE}"
+vm_ssh "debian=\$(ls /boot | sed -n 's/^vmlinuz-\(.*+deb.*\)/\1/p' | sort -V | tail -n 1) &&
+	[ -n \"\${debian}\" ] &&
+	sudo grub-set-default \"${menu} \${debian}\" &&
+	sudo grub-reboot '${entry}'"
+exit_on_fail "Can not choose the kernel. Exiting..."
 stop_vm
+(start_vm)
+if [ $? -ne 0 ]; then
+	kill_vm
+	exit_nok "The new kernel does not start. The VM will use the one of Debian."
+fi
+running=$(vm_ssh uname -r)
+[ "${running}" = "${KERNEL_RELEASE}" ] ||
+	exit_nok "The VM runs ${running} in place of ${KERNEL_RELEASE}."
+vm_ssh "sudo grub-set-default '${entry}'"
+exit_on_fail "Can not keep the kernel. Exiting..."
 
-exit_ok $0
+echo "The VM runs ${running}"
+exit_ok "$0"

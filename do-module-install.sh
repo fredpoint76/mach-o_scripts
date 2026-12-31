@@ -2,21 +2,30 @@
 cd "$(dirname "$0")" || exit 1
 
 . ./do-config.sh
-#set -x
+
+files=()
+for module in ${MODULES}; do
+	need "${KERNEL_BUILD_DIR}/${module}" "Run ./do-module-compile-${ARCH}.sh first."
+	files+=("${KERNEL_BUILD_DIR}/${module}")
+done
 
 start_vm
 
-# "updates" comes before the module of the kernel package
-MODULE_INSTALL_PATH=/lib/modules/${KERNEL_VERSION}-${VERSION}/updates
-echo "Creating directory..."
-ssh -t ${TEST_HOST_IP} sudo mkdir -p ${MODULE_INSTALL_PATH}
+# "updates" comes before the modules of the kernel package
+dir=/lib/modules/${KERNEL_RELEASE}/updates
+vm_ssh "test -d /lib/modules/${KERNEL_RELEASE}"
+exit_on_fail "Run ./do-kernel-install-${ARCH}.sh first. Exiting..."
 
-echo "Uploading module to test host..."
-scp ${KERNEL_BUILD_DIR}/${MODULE_PATH}/${MODULE} \
-	${TEST_HOST_IP}:/tmp/
+echo "Installing the modules..."
+vm_ssh "rm -rf /tmp/modules && mkdir /tmp/modules" &&
+	vm_put "${files[@]}" /tmp/modules/ &&
+	vm_ssh "sudo mkdir -p ${dir} && sudo cp /tmp/modules/*.ko ${dir} &&
+		sudo depmod ${KERNEL_RELEASE}"
+exit_on_fail "Can not install the modules. Exiting..."
 
-echo "Installing the module..."
-ssh -t ${TEST_HOST_IP} sudo mv /tmp/${MODULE} ${MODULE_INSTALL_PATH}
-ssh -t ${TEST_HOST_IP} sudo depmod ${KERNEL_VERSION}-${VERSION}
+# Use them now, unless a Darwin program is running
+vm_ssh "for module in mach binfmt_mach-o; do
+		sudo modprobe -r \$module; sudo modprobe \$module; done"
+exit_on_fail "Can not load the modules. Restart the VM: ./do-vm.sh restart"
 
-exit_ok $0
+exit_ok "$0"
