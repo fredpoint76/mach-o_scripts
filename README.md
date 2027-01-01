@@ -15,6 +15,7 @@ version de Linux. Chacun s'arrête à la première erreur et le dit. Il finit pa
 | savoir si un nouveau Linux stable est sorti | `./do-kernel-update.sh --check` |
 | passer à ce nouveau Linux | `./do-kernel-update.sh` |
 | entrer dans la machine virtuelle | `./do-vm.sh ssh` |
+| ouvrir une application de macOS 14 | `./do-macos14-app.sh TextEdit` (voir [plus bas](#ouvrir-une-application-de-macos-14)) |
 
 Rien n'est envoyé sur GitHub par les scripts.
 
@@ -136,6 +137,8 @@ sur amd64 ; un noyau i386 peut seulement être compilé.
 | `do-vm.sh` | `start`, `stop`, `restart`, `status`, `kill`, `ssh [commande]` |
 | `do-mount-qcow.sh` | ouvre le disque de la machine virtuelle arrêtée |
 | `do-install.sh` | installe le noyau sur une vraie machine Debian, pas dans WSL |
+| `do-macos14-disk.sh` | fait le disque de macOS 14 |
+| `do-macos14-app.sh` | ouvre une application de macOS 14, `--list`, `--check` |
 | `do-clean.sh` | efface les fichiers de compilation |
 | `do-commit-kernel.sh` | enregistre les modifications du noyau dans git |
 | `do-link-to-arch.sh` | refait les liens `-amd64`, `-arm64`, `-i386` |
@@ -151,6 +154,38 @@ JOBS=8 ./do-kernel-compile.sh            # huit processeurs au plus
 La machine virtuelle est jointe par SSH sur le port 2211 (2212 en arm64) de
 `127.0.0.1`. Elle ne change rien au réseau du PC et n'est pas visible des autres machines.
 
+## Ouvrir une application de macOS 14
+
+TextEdit, la Calculette et d'autres applications d'Apple pour arm64 s'ouvrent dans une
+fenêtre, avec le noyau arm64. Il faut d'abord ce noyau, puis faire le disque de macOS une
+seule fois :
+
+```sh
+./do-kernel-compile-arm64.sh
+./do-macos14-disk.sh --download
+```
+
+La deuxième commande télécharge chez Apple le fichier qui restaure un Mac (14,8 Go) et
+contrôle son empreinte. Un téléchargement interrompu reprend où il en était. Si vous avez
+déjà ce fichier, donnez son chemin à la place de `--download`. Prévoyez 50 Go libres
+pendant le travail ; le disque en garde environ 15. Ces fichiers appartiennent à Apple : ne les
+mettez ni sur GitHub, ni dans un dossier partagé.
+
+Ensuite :
+
+```sh
+./do-macos14-app.sh --list              # les applications du disque
+./do-macos14-app.sh TextEdit            # ouvrir TextEdit
+./do-macos14-app.sh --check Calculator  # vérifier sans fenêtre, et garder une image
+```
+
+La fenêtre apparaît en une minute environ. Fermez-la pour arrêter. Le disque ne change
+jamais : ce que vous y enregistrez est perdu, et une panne ne peut pas l'abîmer.
+
+Après une nouvelle version de Linux, `./do-macos14-app.sh --check` dit si tout marche encore.
+Le fonctionnement, les limites et les pannes sont expliqués dans
+`mach-o_testing/macos14/README.md`.
+
 ## Quand quelque chose ne va pas
 
 | Ce qui arrive | Que faire |
@@ -163,6 +198,8 @@ La machine virtuelle est jointe par SSH sur le port 2211 (2212 en arm64) de
 | `E_FAIL` au lancement de WSL | le disque Windows qui contient Debian est plein |
 | `gcc-multilib is installed` dans `do-setup.sh` | pour l'arm64 seulement : `sudo apt-get remove gcc-multilib`, puis `./do-setup.sh`. Debian refuse ce paquet à côté du compilateur arm64, et `gcc-14-multilib`, que le script installe, suffit pour le reste |
 | `/dev/kvm can not be used` | ajoutez-vous au groupe : `sudo adduser $USER kvm`, puis rouvrez Debian |
+| `has no window` dans `do-macos14-app.sh` | lire la fin de `logs/console-macos14.txt`. Certaines applications ne marchent pas encore (liste dans `mach-o_testing/macos14/README.md`) ; TextEdit doit marcher |
+| `No screen here` | la commande est lancée sans écran, par SSH par exemple : utilisez `--check`, ou ouvrez Debian depuis Windows |
 | `/dev/nbd0 is in use` | `NBD=/dev/nbd1 ./do-mount-qcow.sh` |
 
 ## Changer les options du noyau
