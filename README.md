@@ -78,6 +78,15 @@ Tout reste dans ce dossier commun :
    git -C ../mach-o_kernel push origin HEAD:main
    ```
 
+   Dans une Debian de WSL, si `git push` demande un identifiant, reliez-le une fois pour
+   toutes à la connexion GitHub de Windows. Il faut [GitHub CLI](https://cli.github.com)
+   et `gh auth login` dans Windows :
+
+   ```sh
+   git config --global credential.https://github.com.helper \
+       '!cd /mnt/c && "/mnt/c/Program Files/GitHub CLI/gh.exe" auth git-credential'
+   ```
+
    Sinon, revenir en arrière avant toute autre commande git :
 
    ```sh
@@ -88,7 +97,9 @@ Tout reste dans ce dossier commun :
 Linux et par nous. Dans chacun, git a mis les deux versions entre `<<<<<<<` et
 `>>>>>>>` : gardez ce qu'il faut, enlevez ces marques, puis
 `git -C ../mach-o_kernel commit -a`. Pour renoncer :
-`git -C ../mach-o_kernel merge --abort`. Une correction (7.4.1 vers 7.4.2) en
+`git -C ../mach-o_kernel merge --abort`. Si git demande qui vous êtes,
+donnez-lui `git config --global user.name "Votre nom"` et
+`git config --global user.email "votre adresse"` : les deux seront visibles sur GitHub. Une correction (7.4.1 vers 7.4.2) en
 donne rarement. Une nouvelle série (7.4 vers 7.5) peut aussi demander d'adapter
 notre code.
 
